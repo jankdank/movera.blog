@@ -1,0 +1,20 @@
+[Unit]
+Description=Movera: приём заявок с сайта и пересылка в Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/movera-lead.env
+ExecStart=/usr/bin/python3 /opt/movera-lead/lead_api.py
+User=movera-lead
+Group=movera-lead
+StateDirectory=movera-lead
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
