@@ -1,0 +1,40 @@
+# Выкладка сайта на VPS по SSH (rsync) после каждого изменения в ветке main.
+# Ключ пользователя deploy хранится в секрете DEPLOY_SSH_KEY: Settings → Secrets and variables → Actions.
+# На сервере ключ ограничен через rrsync: только запись в /var/www/movera.blog, без доступа к командам.
+
+name: Выкладка на сервер
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # кнопка «Run workflow» для ручного запуска
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: 64.188.124.169
+  # Отпечаток сервера: защищает от подмены сервера при подключении.
+  DEPLOY_HOST_KEY: "64.188.124.169 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJw6OvNMe8Sd6Ge6FTJDYootgP221Goti7wu0HLN34ra"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить файлы из репозитория
+        uses: actions/checkout@v4
+
+      - name: Подготовить SSH-ключ
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Залить файлы на сервер
+        run: |
+          rsync -rlt --delete --chmod=D755,F644 --itemize-changes \
+            --exclude='.git*' --exclude='.DS_Store' \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            ./ "deploy@${DEPLOY_HOST}:./"
