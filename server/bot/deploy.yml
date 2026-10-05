@@ -1,0 +1,59 @@
+# Выкладка бота на VPS после каждого изменения в ветке main.
+# Ключ пользователя deploy-bot хранится в секрете BOT_DEPLOY_SSH_KEY: Settings → Secrets and variables → Actions.
+# На сервере ключ ограничен через rrsync: только запись в /opt/movera_bot, без доступа к командам.
+# После выкладки systemd сам перезапускает бота (movera-bot-deploy.path), а если изменился
+# requirements.txt — сначала доустанавливает зависимости.
+
+name: Выкладка бота на сервер
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: 64.188.124.169
+  DEPLOY_HOST_KEY: "64.188.124.169 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJw6OvNMe8Sd6Ge6FTJDYootgP221Goti7wu0HLN34ra"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить код из репозитория
+        uses: actions/checkout@v5
+
+      - name: Проверить синтаксис Python
+        run: |
+          if ls *.py >/dev/null 2>&1 || find . -name '*.py' -not -path './.git/*' | grep -q .; then
+            python3 -m compileall -q -x '/(venv|\.venv)/' .
+          fi
+
+      - name: Подготовить SSH-ключ
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.BOT_DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Залить код на сервер
+        # Без --delete: на сервере могут лежать данные бота, которых нет в репозитории.
+        # .env, виртуальное окружение, базы и логи не трогаются.
+        run: |
+          rsync -rlt --omit-dir-times --chmod=D775,F664 --itemize-changes \
+            --exclude='.git*' --exclude='.github' --exclude='.env*' \
+            --exclude='venv' --exclude='.venv' --exclude='__pycache__' \
+            --exclude='*.db' --exclude='*.sqlite' --exclude='*.sqlite3' --exclude='*.log' \
+            --exclude='.deploy-stamp' --exclude='README.md' \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            ./ "deploy-bot@${DEPLOY_HOST}:./"
+
+      - name: Перезапустить бота
+        # Новый .deploy-stamp — сигнал для systemd на сервере перезапустить бота
+        run: |
+          echo "${GITHUB_SHA} $(date -u +%FT%TZ)" > .deploy-stamp
+          rsync --inplace -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            .deploy-stamp "deploy-bot@${DEPLOY_HOST}:./.deploy-stamp"

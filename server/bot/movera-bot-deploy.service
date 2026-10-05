@@ -1,0 +1,6 @@
+[Unit]
+Description=Movera bot: зависимости и перезапуск после выкладки
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/movera-bot-deploy

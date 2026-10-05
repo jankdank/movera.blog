@@ -1,0 +1,9 @@
+[Unit]
+Description=Movera bot: перезапуск после выкладки из GitHub
+
+[Path]
+PathModified=/opt/movera_bot/.deploy-stamp
+Unit=movera-bot-deploy.service
+
+[Install]
+WantedBy=multi-user.target
