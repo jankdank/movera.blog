@@ -35,6 +35,6 @@ jobs:
       - name: Залить файлы на сервер
         run: |
           rsync -rlt --delete --chmod=D755,F644 --itemize-changes \
-            --exclude='.git*' --exclude='.DS_Store' \
+            --exclude='.git*' --exclude='.DS_Store' --exclude='CLAUDE.md' \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
             ./ "deploy@${DEPLOY_HOST}:./"
