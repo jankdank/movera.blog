@@ -28,7 +28,8 @@ find "$BOT_DIR" -type d -exec setfacl -d -m u:deploy-bot:rwX {} +
 for f in "$BOT_DIR"/.env*; do
   if [[ -e "$f" ]]; then setfacl -x u:deploy-bot "$f"; chmod 600 "$f"; fi
 done
-for v in venv .venv; do
+# node_modules ставит сама служба (npm ci от пользователя бота), deploy-bot туда не пишет
+for v in node_modules venv .venv; do
   if [[ -d "$BOT_DIR/$v" ]]; then setfacl -R -x u:deploy-bot "$BOT_DIR/$v"; setfacl -R -k "$BOT_DIR/$v"; fi
 done
 
@@ -36,6 +37,9 @@ done
 install -m 755 movera-bot-deploy.sh /usr/local/bin/movera-bot-deploy
 install -m 644 movera-bot-deploy.service movera-bot-deploy.path /etc/systemd/system/
 touch "$BOT_DIR/.deploy-stamp"
+# текущие зависимости уже установлены — первая выкладка не будет их переставлять
+mkdir -p /var/lib/movera-bot-deploy
+[[ -f "$BOT_DIR/package-lock.json" ]] && sha256sum "$BOT_DIR/package-lock.json" | cut -d' ' -f1 > /var/lib/movera-bot-deploy/package-lock.sha
 chown deploy-bot:deploy-bot "$BOT_DIR/.deploy-stamp"
 systemctl daemon-reload
 systemctl enable --now movera-bot-deploy.path

@@ -43,7 +43,7 @@ systemctl --no-pager --lines=5 status movera-lead || true
 
 # 3. nginx: подключить location /api/lead в конфиг сайта
 install -m 644 nginx-movera-lead.conf /etc/nginx/snippets/movera-lead.conf
-SITE_CONF="$(grep -rl 'movera.blog' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)"
+SITE_CONF="$(grep -Rl 'movera.blog' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)"
 if [[ -z "$SITE_CONF" ]]; then
   echo "Не нашёл конфиг nginx для movera.blog — добавьте вручную в блок server: include snippets/movera-lead.conf;" >&2
   exit 1
