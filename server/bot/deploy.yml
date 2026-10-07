@@ -2,7 +2,7 @@
 # Ключ пользователя deploy-bot хранится в секрете BOT_DEPLOY_SSH_KEY: Settings → Secrets and variables → Actions.
 # На сервере ключ ограничен через rrsync: только запись в /opt/movera_bot, без доступа к командам.
 # После выкладки systemd сам перезапускает бота (movera-bot-deploy.path), а если изменился
-# requirements.txt — сначала доустанавливает зависимости.
+# package-lock.json — сначала доустанавливает зависимости (npm ci).
 
 name: Выкладка бота на сервер
 
@@ -26,11 +26,10 @@ jobs:
       - name: Получить код из репозитория
         uses: actions/checkout@v5
 
-      - name: Проверить синтаксис Python
+      - name: Проверить синтаксис JavaScript
         run: |
-          if ls *.py >/dev/null 2>&1 || find . -name '*.py' -not -path './.git/*' | grep -q .; then
-            python3 -m compileall -q -x '/(venv|\.venv)/' .
-          fi
+          find . \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
+            -not -path './node_modules/*' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
 
       - name: Подготовить SSH-ключ
         run: |
@@ -41,11 +40,11 @@ jobs:
 
       - name: Залить код на сервер
         # Без --delete: на сервере могут лежать данные бота, которых нет в репозитории.
-        # .env, виртуальное окружение, базы и логи не трогаются.
+        # .env, node_modules, базы и логи не трогаются.
         run: |
           rsync -rlt --omit-dir-times --chmod=D775,F664 --itemize-changes \
             --exclude='.git*' --exclude='.github' --exclude='.env*' \
-            --exclude='venv' --exclude='.venv' --exclude='__pycache__' \
+            --exclude='node_modules' --exclude='venv' --exclude='.venv' --exclude='__pycache__' \
             --exclude='*.db' --exclude='*.sqlite' --exclude='*.sqlite3' --exclude='*.log' \
             --exclude='.deploy-stamp' --exclude='README.md' \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \

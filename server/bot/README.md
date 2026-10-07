@@ -13,12 +13,12 @@
 - GitHub Actions (`deploy.yml`) по пушу в `main` заливает файлы через rsync под
   пользователем `deploy-bot`. Его ключ ограничен rrsync: он может только писать в
   `/opt/movera_bot` и не может выполнять команды.
-- `.env` (токен и настройки), виртуальное окружение, базы данных и логи при
+- `.env` (токен и настройки), `node_modules`, базы данных и логи при
   выкладке **не трогаются**. Удалённые из репозитория файлы на сервере остаются
   (на случай, если бот хранит там данные) — их удаляют вручную.
 - В конце выкладки обновляется файл `.deploy-stamp`. systemd на сервере
-  (`movera-bot-deploy.path`) замечает это, при изменении `requirements.txt`
-  доустанавливает зависимости в venv и перезапускает службу `movera-bot`.
+  (`movera-bot-deploy.path`) замечает это, при изменении `package-lock.json`
+  доустанавливает зависимости (`npm ci`) и перезапускает службу `movera-bot`.
 
 ## Шаги (один раз)
 
@@ -30,7 +30,7 @@ cd "$SITE" && git pull
 
 # 1. Забрать код бота с сервера (без секретов, окружения, баз и логов)
 mkdir -p ~/github/movera-bot && cd ~/github/movera-bot
-rsync -av --exclude='.env*' --exclude='venv' --exclude='.venv' --exclude='__pycache__' \
+rsync -av --exclude='.env*' --exclude='node_modules' --exclude='venv' --exclude='.venv' --exclude='__pycache__' \
   --exclude='*.db' --exclude='*.sqlite*' --exclude='*.log' \
   root@64.188.124.169:/opt/movera_bot/ ./
 cp "$SITE/server/bot/gitignore" .gitignore
